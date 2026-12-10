@@ -440,14 +440,13 @@ function telaPasta() {
     const colado = (e.clipboardData || window.clipboardData)?.getData("text") || "";
     const sel = tConteudo.selectionEnd - tConteudo.selectionStart;
     if (tConteudo.value.length - sel + colado.length > limiteAtual())
-      toast(`Texto cortado: o limite desta mensagem é ${fmt(limiteAtual())} caracteres`, "erro");
+      toast(`Texto cortado: restam ${fmt(limiteAtual())} caracteres ${ondeLimite()}`, "erro");
   });
 
   async function salvar() {
     const conteudo = tConteudo.value;
     if (!conteudo.trim()) { tConteudo.focus(); return toast("Escreva algo antes de salvar", "erro"); }
-    if (enviadosHoje >= MAX_POR_DIA) return toast(`Limite de ${MAX_POR_DIA} textos por dia atingido nesta pasta`, "erro");
-    if (conteudo.length > limiteAtual()) return toast(`Texto grande demais: máximo ${fmt(limiteAtual())} caracteres`, "erro");
+    if (conteudo.length > limiteAtual()) return toast(`Texto grande demais: restam ${fmt(limiteAtual())} caracteres ${ondeLimite()}`, "erro");
     const botao = document.getElementById("salvarTexto");
     botao.disabled = true; botao.textContent = "Salvando…";
     const ok = await enviarTexto(conteudo);
@@ -472,9 +471,9 @@ async function carregar(registrarAcesso = false) {
     return;
   }
   arquivos = r.arquivos || [];
-  // Quantos textos esta pasta já enviou hoje (o Apps Script informa; se não, conta pela lista)
-  enviadosHoje = Number.isFinite(r.enviadosHoje) ? r.enviadosHoje
-    : arquivos.filter(a => a.created && diaSP(a.created) === diaSP(Date.now())).length;
+  // Quantos caracteres já contam no limite desta página (o Apps Script informa; se não, estima pela lista)
+  paginaPermanente = !!r.permanente;
+  usados = Number.isFinite(r.usados) ? r.usados : arquivos.reduce((s, a) => s + (a.size || 0), 0);
   atualizarConta();
   document.getElementById("total").textContent =
     arquivos.length ? `${arquivos.length} ${arquivos.length === 1 ? "texto" : "textos"}` : "";
@@ -555,28 +554,26 @@ function mostrarValidade(expira, permanente) {
   el.hidden = false;
 }
 
-// ---------- limites de envio (por pasta, zera à meia-noite de Brasília) ----------
-// 1ª mensagem do dia: 50 mil caracteres, 2ª: 40 mil, 3ª: 30 mil, 4ª: 20 mil, 5ª: 10 mil, depois: mil.
-const LIMITES = [50000, 40000, 30000, 20000, 10000];
-const LIMITE_DEPOIS = 1000;
-const MAX_POR_DIA = 20;
-let enviadosHoje = 0;
-const diaSP = d => new Date(d).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+// ---------- limite de envio: 165 mil caracteres guardados por página ----------
+// Conta só o que está guardado: apagar textos libera espaço. Vale para páginas comuns e permanentes.
+const LIMITE_PAGINA = 165000;
+let usados = 0, paginaPermanente = false;
 const fmt = n => n.toLocaleString("pt-BR");
-const limiteAtual = () => enviadosHoje < LIMITES.length ? LIMITES[enviadosHoje] : LIMITE_DEPOIS;
+const limiteAtual = () => Math.max(0, LIMITE_PAGINA - usados);
+const ondeLimite = () => "nesta página";
 function atualizarConta() {
   const t = document.getElementById("textoConteudo"), c = document.getElementById("conta");
   const b = document.getElementById("salvarTexto");
   if (!t || !c) return;
-  const esgotou = enviadosHoje >= MAX_POR_DIA;
-  t.maxLength = limiteAtual();
+  const esgotou = limiteAtual() <= 0;
+  t.maxLength = Math.max(1, limiteAtual());
   t.disabled = esgotou; if (b) b.disabled = esgotou;
   if (esgotou) {
-    c.textContent = `Limite de ${MAX_POR_DIA} textos por dia atingido. Volte amanhã.`;
+    c.textContent = `Página cheia (${fmt(LIMITE_PAGINA)} caracteres). Apague textos para salvar mais.`;
     c.classList.add("cheio");
     return;
   }
-  c.textContent = `${fmt(t.value.length)} / ${fmt(limiteAtual())} · ${enviadosHoje + 1}º de ${MAX_POR_DIA} hoje`;
+  c.textContent = `${fmt(t.value.length)} / ${fmt(limiteAtual())} restantes nesta página`;
   c.classList.toggle("cheio", t.value.length >= limiteAtual());
 }
 

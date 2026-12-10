@@ -152,7 +152,9 @@
   .msg .previa { margin: 0; max-height: 7.5em; opacity: 1; font-size: 15px; }
   .msg .previa a { white-space: pre-wrap; word-break: break-all; }
   .msg .meta { margin-top: 6px; }
-  .caixa .barra { justify-content: flex-end; }
+  .caixa .barra { justify-content: space-between; align-items: center; }
+  .conta { font-size: 12.5px; color: var(--muted); padding-left: 8px; }
+  .conta.cheio { color: var(--danger); }
   .caixa .barra button { min-width: 120px; }
   .validade {
     font-size: 12px; color: var(--muted); border: 1px solid var(--line-strong); border-radius: 999px;
@@ -409,6 +411,7 @@ function telaPasta() {
     <div class="caixa">
       <textarea id="textoConteudo" spellcheck="false" placeholder="Escreva ou cole seu texto aqui…"></textarea>
       <div class="barra">
+        <span class="conta" id="conta"></span>
         <button class="b-pri" id="salvarTexto">Salvar</button>
       </div>
     </div>
@@ -432,14 +435,25 @@ function telaPasta() {
     }
   });
 
+  tConteudo.addEventListener("input", atualizarConta);
+  tConteudo.addEventListener("paste", e => {
+    const colado = (e.clipboardData || window.clipboardData)?.getData("text") || "";
+    const sel = tConteudo.selectionEnd - tConteudo.selectionStart;
+    if (tConteudo.value.length - sel + colado.length > limiteAtual())
+      toast(`Texto cortado: o limite desta mensagem é ${fmt(limiteAtual())} caracteres`, "erro");
+  });
+
   async function salvar() {
     const conteudo = tConteudo.value;
     if (!conteudo.trim()) { tConteudo.focus(); return toast("Escreva algo antes de salvar", "erro"); }
+    if (enviadosHoje >= MAX_POR_DIA) return toast(`Limite de ${MAX_POR_DIA} textos por dia atingido nesta pasta`, "erro");
+    if (conteudo.length > limiteAtual()) return toast(`Texto grande demais: máximo ${fmt(limiteAtual())} caracteres`, "erro");
     const botao = document.getElementById("salvarTexto");
     botao.disabled = true; botao.textContent = "Salvando…";
     const ok = await enviarTexto(conteudo);
     botao.disabled = false; botao.textContent = "Salvar";
     if (ok) tConteudo.value = "";
+    atualizarConta();
   }
   document.getElementById("salvarTexto").onclick = salvar;
 
@@ -458,6 +472,10 @@ async function carregar(registrarAcesso = false) {
     return;
   }
   arquivos = r.arquivos || [];
+  // Quantos textos esta pasta já enviou hoje (o Apps Script informa; se não, conta pela lista)
+  enviadosHoje = Number.isFinite(r.enviadosHoje) ? r.enviadosHoje
+    : arquivos.filter(a => a.created && diaSP(a.created) === diaSP(Date.now())).length;
+  atualizarConta();
   document.getElementById("total").textContent =
     arquivos.length ? `${arquivos.length} ${arquivos.length === 1 ? "texto" : "textos"}` : "";
   mostrarValidade(r.expira, r.permanente);
@@ -535,6 +553,31 @@ function mostrarValidade(expira, permanente) {
   el.title = `Esta página e seus textos serão apagados em ${dataHora(expira)}`;
   el.classList.toggle("fim", restam <= 3);
   el.hidden = false;
+}
+
+// ---------- limites de envio (por pasta, zera à meia-noite de Brasília) ----------
+// 1ª mensagem do dia: 50 mil caracteres, 2ª: 40 mil, 3ª: 30 mil, 4ª: 20 mil, 5ª: 10 mil, depois: mil.
+const LIMITES = [50000, 40000, 30000, 20000, 10000];
+const LIMITE_DEPOIS = 1000;
+const MAX_POR_DIA = 20;
+let enviadosHoje = 0;
+const diaSP = d => new Date(d).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+const fmt = n => n.toLocaleString("pt-BR");
+const limiteAtual = () => enviadosHoje < LIMITES.length ? LIMITES[enviadosHoje] : LIMITE_DEPOIS;
+function atualizarConta() {
+  const t = document.getElementById("textoConteudo"), c = document.getElementById("conta");
+  const b = document.getElementById("salvarTexto");
+  if (!t || !c) return;
+  const esgotou = enviadosHoje >= MAX_POR_DIA;
+  t.maxLength = limiteAtual();
+  t.disabled = esgotou; if (b) b.disabled = esgotou;
+  if (esgotou) {
+    c.textContent = `Limite de ${MAX_POR_DIA} textos por dia atingido. Volte amanhã.`;
+    c.classList.add("cheio");
+    return;
+  }
+  c.textContent = `${fmt(t.value.length)} / ${fmt(limiteAtual())} · ${enviadosHoje + 1}º de ${MAX_POR_DIA} hoje`;
+  c.classList.toggle("cheio", t.value.length >= limiteAtual());
 }
 
 // ---------- textos ----------

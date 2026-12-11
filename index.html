@@ -365,7 +365,7 @@ function paraBase64(blob) {
 
 // ---------- tela inicial (sem pasta) ----------
 function telaInicial() {
-  // Sugestão aleatória: sempre termina em letra (nomes terminados em 4 números são permanentes)
+  // Sugestão aleatória de nome
   const letras = "abcdefghijkmnpqrstuvwxyz";
   const sugestao = Math.random().toString(36).slice(2, 8) + "-" + Math.random().toString(36).slice(2, 5) +
     letras[Math.floor(Math.random() * letras.length)];
@@ -555,8 +555,9 @@ function mostrarValidade(expira, permanente) {
 }
 
 // ---------- limite de envio: 165 mil caracteres guardados por página ----------
-// Conta só o que está guardado: apagar textos libera espaço. Vale para páginas comuns e permanentes.
+// Conta só o que está guardado: apagar textos libera espaço.
 const LIMITE_PAGINA = 165000;
+const AVISO_RESTANTES = 1000; // o contador só aparece quando faltar isso ou menos
 let usados = 0, paginaPermanente = false;
 const fmt = n => n.toLocaleString("pt-BR");
 const limiteAtual = () => Math.max(0, LIMITE_PAGINA - usados);
@@ -573,8 +574,10 @@ function atualizarConta() {
     c.classList.add("cheio");
     return;
   }
-  c.textContent = `${fmt(t.value.length)} / ${fmt(limiteAtual())} restantes nesta página`;
-  c.classList.toggle("cheio", t.value.length >= limiteAtual());
+  // Só mostra quando faltar 1.000 caracteres ou menos (contando o que já está digitado)
+  const restam = limiteAtual() - t.value.length;
+  c.textContent = restam <= AVISO_RESTANTES ? `${restam === 1 ? "Resta 1 caractere" : `Restam ${fmt(restam)} caracteres`}` : "";
+  c.classList.toggle("cheio", restam <= 0);
 }
 
 // ---------- textos ----------

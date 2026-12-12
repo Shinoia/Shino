@@ -461,16 +461,40 @@ function telaPasta() {
 
 const dataHora = iso => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
-async function carregar(registrarAcesso = false) {
+// Cópia da última lista desta pasta, guardada no navegador: a página aparece na hora e depois se atualiza
+const chaveCache = () => "shino_lista_" + pasta;
+function lerCache() {
+  try { return JSON.parse(localStorage.getItem(chaveCache()) || "null"); } catch { return null; }
+}
+function salvarCache(r) {
+  try { localStorage.setItem(chaveCache(), JSON.stringify(r)); }
+  catch { try { localStorage.removeItem(chaveCache()); } catch {} }
+}
+
+async function carregar(primeiraVez = false) {
   const lista = document.getElementById("lista");
+  if (primeiraVez) {
+    // Conta a visita em segundo plano, sem esperar a resposta
+    api({ acao: "acesso", pasta, visita: VISITA, link: linkDaPasta() }, "POST").catch(() => {});
+    const guardada = lerCache();
+    if (guardada) mostrarLista(guardada);
+  }
   let r;
   try {
-    r = await api({ acao: "listar", pasta, registrar: registrarAcesso ? "1" : "0", visita: VISITA, link: linkDaPasta() });
+    r = await api({ acao: "listar", pasta });
   } catch (e) {
-    lista.innerHTML = `<div class="vazio">Erro ao carregar: ${esc(e.message)}</div>`;
+    if (!(primeiraVez && lerCache())) lista.innerHTML = `<div class="vazio">Erro ao carregar: ${esc(e.message)}</div>`;
     return;
   }
+  salvarCache(r);
+  mostrarLista(r);
+}
+
+function mostrarLista(r) {
+  const lista = document.getElementById("lista");
   arquivos = r.arquivos || [];
+  // Textos que já vieram junto com a lista
+  arquivos.forEach(a => { if (typeof a.texto === "string") textos[a.id] = a.texto; });
   // Quantos caracteres já contam no limite desta página (o Apps Script informa; se não, estima pela lista)
   paginaPermanente = !!r.permanente;
   usados = Number.isFinite(r.usados) ? r.usados : arquivos.reduce((s, a) => s + (a.size || 0), 0);

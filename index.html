@@ -379,7 +379,7 @@ function telaInicial() {
       </div>
       <p class="aviso">Os textos ficam guardados por 30 dias. Pastas não têm senha: prefira nomes difíceis de adivinhar.</p>
     </div>
-    <footer class="rodape">@cqcfoda<span id="usuarios"></span></footer>`;
+    <footer class="rodape"><span id="usuarios"></span></footer>`;
   const campo = document.getElementById("nome");
   const ir = () => {
     const p = limparPasta(campo.value);
@@ -389,7 +389,7 @@ function telaInicial() {
   campo.onkeydown = e => { if (e.key === "Enter") ir(); };
   if (matchMedia("(min-width: 601px)").matches) campo.select();
   api({ acao: "contador", visita: VISITA }).then(r => {
-    document.getElementById("usuarios").textContent = ` · ${Number(r.usuarios).toLocaleString("pt-BR")} usuários`;
+    document.getElementById("usuarios").textContent = `${Number(r.usuarios).toLocaleString("pt-BR")} usuários`;
   }).catch(() => {});
 }
 

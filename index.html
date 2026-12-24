@@ -16,14 +16,14 @@
 <meta property="og:title" content="Shino — guarde e compartilhe textos por link">
 <meta property="og:description" content="Escolha um nome de pasta, cole o texto e abra em qualquer aparelho. Sem cadastro.">
 <meta property="og:url" content="https://shino.com.br/">
-<meta property="og:image" content="https://shino.com.br/og-imagem.jpg">
-<meta property="og:image:secure_url" content="https://shino.com.br/og-imagem.jpg">
+<meta property="og:image" content="https://shino.com.br/og-logo.jpg">
+<meta property="og:image:secure_url" content="https://shino.com.br/og-logo.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Shino: guarde e compartilhe textos por link">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23111'/%3E%3Ctext x='32' y='45' font-family='system-ui,sans-serif' font-size='38' font-weight='700' text-anchor='middle' fill='%23fff'%3ES%3C/text%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
 <style>
   :root {
     --bg: #fafafa; --surface: #ffffff; --line: #e8e8e8; --line-strong: #d4d4d4;
@@ -58,6 +58,7 @@
     font-weight: 700; letter-spacing: -0.045em; color: var(--text); text-decoration: none;
     font-size: 22px; line-height: 1;
   }
+  .marca::before { content: ""; display: inline-block; width: 1.35em; height: 1.35em; margin-right: .3em; vertical-align: -.32em; background: url(/logo.svg) center/contain no-repeat; }
   .marca::after { content: "."; color: var(--muted); }
 
   /* ---------- botões ---------- */

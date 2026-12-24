@@ -185,6 +185,7 @@
     position: absolute; left: 0; right: 0; bottom: max(22px, env(safe-area-inset-bottom));
     text-align: center; font-size: 13px; color: var(--muted); letter-spacing: .01em;
   }
+  .rodape .hub { display: inline-block; padding: 12px; color: var(--text); font-weight: 600; }
   /* ---------- tela inicial ---------- */
   .home { min-height: 72dvh; display: flex; flex-direction: column; justify-content: center; max-width: 420px; margin: 0 auto; }
   .home .marca { font-size: 44px; }
@@ -397,7 +398,7 @@ function telaInicial() {
       </div>
       <p class="aviso">Os textos ficam guardados por 30 dias. Pastas não têm senha: prefira nomes difíceis de adivinhar.</p>
     </div>
-    <footer class="rodape"><span id="usuarios"></span></footer>`;
+    <footer class="rodape"><span id="usuarios"></span> <a class="hub" href="https://estudaevai.com.br/">HUB</a></footer>`;
   const campo = document.getElementById("nome");
   const ir = () => {
     const p = limparPasta(campo.value);

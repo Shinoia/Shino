@@ -298,6 +298,24 @@ const VISITA = (() => {
   } catch {}
   return "nova";
 })();
+// Código deste aparelho/navegador (guardado no navegador e num cookie). Serve para bloquear quem tenta
+// salvar conteúdo adulto. Não identifica a pessoa: é só um número aleatório.
+const APARELHO = (() => {
+  const doCookie = () => (document.cookie.match(/(?:^|; )shino_ap=([A-Za-z0-9-]+)/) || [])[1];
+  let id = null;
+  try { id = localStorage.getItem("shino_ap"); } catch {}
+  id = id || doCookie();
+  if (!id) id = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2));
+  try { localStorage.setItem("shino_ap", id); } catch {}
+  document.cookie = `shino_ap=${id}; max-age=${60 * 60 * 24 * 3650}; path=/; SameSite=Lax`;
+  return id;
+})();
+let aparelhoBloqueado = (() => { try { return localStorage.getItem("shino_bloq") === "1"; } catch { return false; } })();
+function marcarBloqueado(sim) {
+  aparelhoBloqueado = sim;
+  try { sim ? localStorage.setItem("shino_bloq", "1") : localStorage.removeItem("shino_bloq"); } catch {}
+  atualizarConta();
+}
 const linkVer = id => `https://drive.google.com/file/d/${id}/view`;
 const linkBaixar = id => `https://drive.google.com/uc?export=download&id=${id}`;
 const linkDaPasta = () => location.origin + basePath() + pasta;
@@ -500,7 +518,7 @@ async function carregar(primeiraVez = false) {
   }
   let r;
   try {
-    r = await api({ acao: "listar", pasta });
+    r = await api({ acao: "listar", pasta, aparelho: APARELHO });
   } catch (e) {
     if (!(primeiraVez && lerCache())) lista.innerHTML = `<div class="vazio">Erro ao carregar: ${esc(e.message)}</div>`;
     return;
@@ -521,6 +539,7 @@ function mostrarLista(r) {
   document.getElementById("total").textContent =
     arquivos.length ? `${arquivos.length} ${arquivos.length === 1 ? "texto" : "textos"}` : "";
   mostrarValidade(r.expira, r.permanente);
+  if (typeof r.bloqueado === "boolean" && r.bloqueado !== aparelhoBloqueado) marcarBloqueado(r.bloqueado);
 
   if (!arquivos.length) {
     lista.innerHTML = `<div class="vazio">Nenhum texto ainda.${r.permanente ? "" :
@@ -609,6 +628,12 @@ function atualizarConta() {
   const t = document.getElementById("textoConteudo"), c = document.getElementById("conta");
   const b = document.getElementById("salvarTexto");
   if (!t || !c) return;
+  if (aparelhoBloqueado) {
+    t.disabled = true; if (b) b.disabled = true;
+    c.textContent = "Este aparelho foi bloqueado no Shino por tentar salvar conteúdo adulto.";
+    c.classList.add("cheio");
+    return;
+  }
   const esgotou = limiteAtual() <= 0;
   t.maxLength = Math.max(1, limiteAtual());
   t.disabled = esgotou; if (b) b.disabled = esgotou;
@@ -638,9 +663,14 @@ async function enviarTexto(conteudo) {
   const d = new Date(), p = n => String(n).padStart(2, "0");
   const nome = `texto_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.txt`;
   try {
-    await api({ acao: "texto", pasta, nome, mime: "text/plain", conteudo, link: linkDaPasta() }, "POST");
+    await api({ acao: "texto", pasta, nome, mime: "text/plain", conteudo, link: linkDaPasta(), aparelho: APARELHO }, "POST");
   } catch (e) {
     toast("Erro ao salvar: " + e.message, "erro");
+    if (/bloqueado|conteúdo adulto/.test(e.message)) {
+      if (/bloqueado/.test(e.message)) marcarBloqueado(true);
+      try { localStorage.removeItem(chaveCache()); } catch {}
+      carregar(); // a pasta pode ter sido apagada pelo filtro
+    }
     return false;
   }
   toast("Salvo");
